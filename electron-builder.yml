@@ -43,7 +43,7 @@ win:
     - target: nsis
       arch:
         - x64
-  artifactName: "${productName}-Setup-${version}-${arch}.${ext}"
+  artifactName: "AI-Avatar-Studio-Setup-${version}-${arch}.${ext}"
 
 nsis:
   oneClick: false
@@ -67,7 +67,7 @@ mac:
       arch:
         - arm64
         - x64
-  artifactName: "${productName}-${version}-${arch}.${ext}"
+  artifactName: "AI-Avatar-Studio-${version}-${arch}.${ext}"
 
 dmg:
   contents:
@@ -77,3 +77,9 @@ dmg:
       y: 220
       type: link
       path: /Applications
+
+publish:
+  provider: github
+  owner: appdevelopmentworks
+  repo: ai-avatar-studio
+  releaseType: draft

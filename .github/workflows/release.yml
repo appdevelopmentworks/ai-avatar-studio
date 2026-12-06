@@ -1,0 +1,146 @@
+name: Release (Windows & macOS)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'リリース用タグ名（例: v0.1.0。空欄時は package.json の version を使用）'
+        required: false
+        default: ''
+      draft:
+        description: '下書き（Draft）として作成する'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            os: windows-latest
+            dist_cmd: npx electron-builder --win nsis --publish never
+          - platform: macos
+            os: macos-latest
+            dist_cmd: npx electron-builder --mac dmg --publish never
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Next.js & Electron
+        run: npm run build
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run unit tests (Electron ABI)
+        run: npm test
+
+      - name: Package installer
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: ${{ matrix.dist_cmd }}
+
+      - name: Upload built installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.platform }}
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/*.blockmap
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            IS_DRAFT="false"
+          else
+            INPUT_TAG="${{ inputs.tag }}"
+            if [[ -n "$INPUT_TAG" ]]; then
+              TAG="$INPUT_TAG"
+            else
+              PKG_VER=$(node -p "require('./package.json').version")
+              TAG="v${PKG_VER}"
+            fi
+            IS_DRAFT="${{ inputs.draft }}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "draft=${IS_DRAFT}" >> "$GITHUB_OUTPUT"
+
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: installers-windows
+          path: dist-release
+
+      - name: Download macOS artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: installers-macos
+          path: dist-release
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          cd dist-release
+          sha256sum *.exe *.dmg > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "AI Avatar Studio ${{ steps.meta.outputs.tag }}"
+          draft: ${{ steps.meta.outputs.draft == 'true' }}
+          generate_release_notes: true
+          body: |
+            ## ダウンロード
+
+            お使いの OS に合わせてインストーラーをダウンロードしてください。
+
+            - **Windows (x64)**: `AI-Avatar-Studio-Setup-*-x64.exe`
+            - **macOS (Apple Silicon / M1〜M4)**: `AI-Avatar-Studio-*-arm64.dmg`
+            - **macOS (Intel)**: `AI-Avatar-Studio-*-x64.dmg`
+
+            ### 初回起動時の注意（未署名ビルド）
+            - **Windows**: SmartScreen の警告が出た場合は「詳細情報」→「実行」を選択してください。
+            - **macOS**: 初回はアプリを右クリック→「開く」から起動してください（または「システム設定」→「プライバシーとセキュリティ」で許可）。
+
+            ### 変更点
+          files: |
+            dist-release/*.exe
+            dist-release/*.dmg
+            dist-release/*.blockmap
+            dist-release/SHA256SUMS.txt

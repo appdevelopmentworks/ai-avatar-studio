@@ -3,6 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "description": "Hybrid Local/Cloud AI Avatar Desktop Application",
+  "author": "appdevelopmentworks",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/appdevelopmentworks/ai-avatar-studio.git"
+  },
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "concurrently -k -n NEXT,ELECTRON -c cyan,magenta \"npm run dev:next\" \"npm run dev:electron\"",
