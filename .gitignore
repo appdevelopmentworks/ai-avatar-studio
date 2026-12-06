@@ -1,0 +1,63 @@
+# Dependencies
+node_modules/
+
+# Next.js / Electron / Build outputs
+.next/
+out/
+dist/
+dist-electron/
+release/
+public/vad/
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+
+# Environment variables & local secrets
+.env
+.env.*
+!.env.example
+secrets.enc
+app-settings.json
+
+# SQLite databases & local runtime data
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-journal
+runtimes/
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python sidecars (Faster-Whisper / Irodori)
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# User-supplied reference voice audio in sample-data (avoid accidental rights/privacy leaks)
+sample-data/*/voices/*.wav
+sample-data/*/voices/*.m4a
+sample-data/*/voices/*.mp3
+sample-data/*/voices/*.flac
+sample-data/*/voices/*.aac
+sample-data/*/voices/*.ogg
+sample-data/*/voices/*.opus
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+*.tmp
+*.bak

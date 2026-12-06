@@ -1,0 +1,43 @@
+{
+  "id": "ai-kanna",
+  "name": "AIカンナ",
+  "style": "anime",
+  "promptFile": "system-prompt.md",
+  "sheets": {
+    "front_bust": "sheets/front_bust.png",
+    "face_3_4": "sheets/face_3_4.png",
+    "full_front": "sheets/full_front.png",
+    "full_side": "sheets/full_side.png",
+    "full_back": "sheets/full_back.png"
+  },
+  "voiceOverride": {
+    "irodori": {
+      "voice": "kanna",
+      "referenceAudio": "voices/AIカンナ.m4a"
+    }
+  },
+  "motions": {
+    "defaultState": "idle",
+    "fallbackSpeakingState": "speaking_neutral",
+    "states": {
+      "idle": "motions/idle.webm",
+      "listening": "motions/listening.webm",
+      "thinking": "motions/thinking.webm",
+      "speaking_neutral": "motions/speaking_neutral.webm",
+      "speaking_serious": "motions/speaking_serious.webm",
+      "speaking_smile": "motions/speaking_smile.webm",
+      "explaining": "motions/explaining.webm"
+    },
+    "tagMapping": {
+      "action:idle": "idle",
+      "action:listening": "listening",
+      "action:thinking": "thinking",
+      "action:explaining": "explaining",
+      "action:speaking": "speaking_neutral",
+      "emotion:neutral": "speaking_neutral",
+      "emotion:serious": "speaking_serious",
+      "emotion:smile": "speaking_smile",
+      "emotion:happy": "speaking_smile"
+    }
+  }
+}

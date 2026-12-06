@@ -1,0 +1,73 @@
+appId: com.aiavatarstudio.app
+productName: AI Avatar Studio
+copyright: Copyright © 2026 AI Avatar Studio
+asar: true
+asarUnpack:
+  - "**/*.node"
+npmRebuild: true
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist-electron/**/*
+  - out/**/*
+  - package.json
+  - "!**/node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme}"
+  - "!**/node_modules/.bin"
+  - "!**/node_modules/next/**"
+  - "!**/node_modules/@next/**"
+
+extraResources:
+  - from: assets/sample-character
+    to: assets/sample-character
+    filter:
+      - "**/*"
+  - from: resources/sidecars
+    to: sidecars
+    filter:
+      - "**/*"
+  - from: sample-data
+    to: sample-data
+    filter:
+      - "**/*"
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: "${productName}-Setup-${version}-${arch}.${ext}"
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false
+
+mac:
+  category: public.app-category.productivity
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSMicrophoneUsageDescription: AIアバターとの音声対話のためにマイクを使用します。
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  artifactName: "${productName}-${version}-${arch}.${ext}"
+
+dmg:
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
