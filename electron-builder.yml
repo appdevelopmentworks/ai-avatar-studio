@@ -20,6 +20,10 @@ files:
   - "!**/node_modules/@next/**"
 
 extraResources:
+  - from: assets/icon.ico
+    to: assets/icon.ico
+  - from: assets/icon.png
+    to: assets/icon.png
   - from: assets/sample-character
     to: assets/sample-character
     filter:
@@ -34,6 +38,7 @@ extraResources:
       - "**/*"
 
 win:
+  icon: assets/icon.ico
   target:
     - target: nsis
       arch:
@@ -49,6 +54,7 @@ nsis:
   deleteAppDataOnUninstall: false
 
 mac:
+  icon: assets/icon.icns
   category: public.app-category.productivity
   hardenedRuntime: true
   gatekeeperAssess: false

@@ -16,6 +16,10 @@ export function registerSessionsIpc(ctx: MainAppContext): void {
     return ctx.getRepository().deleteSession(sessionId);
   });
 
+  ipcMain.handle('sessions:clear-messages', (_event, sessionId: string) => {
+    return ctx.getRepository().clearSessionMessages(sessionId);
+  });
+
   ipcMain.handle('sessions:update-title', (_event, sessionId: string, title: string) => {
     return ctx.getRepository().updateSessionTitle(sessionId, title);
   });

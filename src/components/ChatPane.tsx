@@ -9,6 +9,7 @@ import {
   Send,
   Sparkles,
   Square,
+  Trash2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Message } from '../../shared/types';
@@ -34,6 +35,7 @@ interface ChatPaneProps {
   onSend: (text: string) => void;
   onAbort: () => void;
   onRetry: () => void;
+  onClearHistory?: () => void;
 }
 
 function formatTime(timestamp: number): string {
@@ -62,13 +64,21 @@ export function ChatPane({
   onSend,
   onAbort,
   onRetry,
+  onClearHistory,
 }: ChatPaneProps) {
   const [draft, setDraft] = useState('');
+  const [confirmClear, setConfirmClear] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, streamingText, isStreaming]);
+
+  useEffect(() => {
+    if (messages.length === 0 || isStreaming) {
+      setConfirmClear(false);
+    }
+  }, [messages.length, isStreaming]);
 
   const handleSubmit = () => {
     const trimmed = draft.trim();
@@ -124,6 +134,40 @@ export function ChatPane({
               <RefreshCw className="h-3.5 w-3.5" />
               再試行
             </button>
+          )}
+          {onClearHistory && messages.length > 0 && !isStreaming && (
+            confirmClear ? (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmClear(false);
+                    onClearHistory();
+                  }}
+                  className="rounded-lg bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-rose-500"
+                  title="この会話のメッセージをすべて削除します"
+                >
+                  削除確定
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(false)}
+                  className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-300 transition hover:bg-slate-800"
+                >
+                  中止
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:border-rose-500/50 hover:bg-rose-500/10 hover:text-rose-200"
+                title="現在のチャット履歴をクリア（コンテキストをリセット）"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                履歴削除
+              </button>
+            )
           )}
         </div>
       </div>

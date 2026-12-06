@@ -212,6 +212,24 @@ export class ChatRepository {
     return result.changes > 0;
   }
 
+  clearSessionMessages(sessionId: string): boolean {
+    const existing = this.getSession(sessionId);
+    if (!existing) {
+      return false;
+    }
+
+    const now = Date.now();
+    const clearTx = this.db.transaction(() => {
+      this.db.prepare(`DELETE FROM messages WHERE session_id = ?`).run(sessionId);
+      this.db
+        .prepare(`UPDATE sessions SET title = ?, updated_at = ? WHERE id = ?`)
+        .run('新しい会話', now, sessionId);
+    });
+
+    clearTx();
+    return true;
+  }
+
   addMessage(input: AddMessageInput): Message {
     const id = crypto.randomUUID();
     const createdAt = input.createdAt ?? Date.now();

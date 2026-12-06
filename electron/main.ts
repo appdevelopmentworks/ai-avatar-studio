@@ -151,6 +151,14 @@ function resolveBundledSidecarsDir(): string {
   return path.resolve(resolveAppRoot(), 'resources', 'sidecars');
 }
 
+function resolveAppIconPath(): string | undefined {
+  const filename = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+  const candidate = app.isPackaged
+    ? path.join(process.resourcesPath, 'assets', filename)
+    : path.resolve(resolveAppRoot(), 'assets', filename);
+  return fs.existsSync(candidate) ? candidate : undefined;
+}
+
 function resolveRendererOutDir(): string {
   return path.resolve(resolveAppRoot(), 'out');
 }
@@ -251,6 +259,7 @@ function createWindowForMode(mode: WindowMode): BrowserWindow {
     alwaysOnTop: isPet,
     resizable: true,
     backgroundColor: isPet ? '#00000000' : '#020617',
+    icon: resolveAppIconPath(),
     title: isPet ? 'AI Avatar Studio (Pet Mode)' : 'AI Avatar Studio',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

@@ -849,6 +849,25 @@ export default function MainDialoguePage() {
     await refreshSessions(charFilter, activeSessionId === sessionId ? null : activeSessionId);
   };
 
+  const handleClearCurrentMessages = async () => {
+    const api = window.desktopAPI;
+    if (!api || !activeSessionId || isStreaming) return;
+    audioQueueRef.current?.cancel();
+    setIsAudioPlaying(false);
+    await api.sessions.clearMessages(activeSessionId);
+    setMessages([]);
+    setLastFailedPrompt(null);
+    setActiveTags([]);
+    setAvatarState(activeCharacterRef.current?.profile.motions.defaultState ?? 'idle');
+    const charFilter = filterByCharacter ? activeCharacterId : undefined;
+    await refreshSessions(charFilter, activeSessionId);
+    addToast({
+      kind: 'info',
+      title: 'チャット履歴をクリアしました',
+      description: 'この会話のコンテキストをリセットしました。',
+    });
+  };
+
   const handleSearch = async (query: string) => {
     const api = window.desktopAPI;
     if (!api) return;
@@ -1272,6 +1291,7 @@ export default function MainDialoguePage() {
               onSend={(text) => void sendMessage(text)}
               onAbort={() => void handleAbort()}
               onRetry={handleRetry}
+              onClearHistory={() => void handleClearCurrentMessages()}
             />
           </div>
         )}

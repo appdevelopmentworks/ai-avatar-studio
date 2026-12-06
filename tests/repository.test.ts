@@ -148,4 +148,27 @@ describe('ChatRepository (SQLite CRUD & FTS5)', () => {
 
     db.close();
   });
+
+  it('clears messages for a single session and resets its title without affecting other sessions', () => {
+    const db = initializeDatabase(createTempDbPath());
+    const repo = new ChatRepository(db);
+
+    const s1 = repo.createSession('char-a', '長い会話');
+    const s2 = repo.createSession('char-a', '別の会話');
+
+    repo.addMessage({ sessionId: s1.id, role: 'user', content: 'コンテキスト確認メッセージ' });
+    repo.addMessage({ sessionId: s1.id, role: 'assistant', content: '応答メッセージ' });
+    repo.addMessage({ sessionId: s2.id, role: 'user', content: '残すべきメッセージ' });
+
+    expect(repo.clearSessionMessages(s1.id)).toBe(true);
+    expect(repo.getMessages(s1.id)).toHaveLength(0);
+    expect(repo.getSession(s1.id)?.title).toBe('新しい会話');
+    expect(repo.searchMessages('コンテキスト確認')).toHaveLength(0);
+
+    // Other session must remain untouched
+    expect(repo.getMessages(s2.id)).toHaveLength(1);
+    expect(repo.getSession(s2.id)?.title).toBe('別の会話');
+
+    db.close();
+  });
 });

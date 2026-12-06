@@ -50,6 +50,8 @@ const desktopAPI: DesktopAPI = {
     create: (characterId: string, title?: string) =>
       ipcRenderer.invoke('sessions:create', characterId, title),
     delete: (sessionId: string) => ipcRenderer.invoke('sessions:delete', sessionId),
+    clearMessages: (sessionId: string) =>
+      ipcRenderer.invoke('sessions:clear-messages', sessionId),
     updateTitle: (sessionId: string, title: string) =>
       ipcRenderer.invoke('sessions:update-title', sessionId, title),
     getMessages: (sessionId: string) => ipcRenderer.invoke('sessions:get-messages', sessionId),

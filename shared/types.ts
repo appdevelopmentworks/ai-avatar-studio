@@ -493,6 +493,7 @@ export interface DesktopAPI {
     list: (characterId?: string) => Promise<Session[]>;
     create: (characterId: string, title?: string) => Promise<Session>;
     delete: (sessionId: string) => Promise<boolean>;
+    clearMessages: (sessionId: string) => Promise<boolean>;
     updateTitle: (sessionId: string, title: string) => Promise<Session | null>;
     getMessages: (sessionId: string) => Promise<Message[]>;
     searchMessages: (query: string, characterId?: string) => Promise<MessageSearchResult[]>;
