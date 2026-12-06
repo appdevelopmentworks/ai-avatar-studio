@@ -36,10 +36,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
@@ -62,7 +62,7 @@ jobs:
         run: ${{ matrix.dist_cmd }}
 
       - name: Upload built installers
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: installers-${{ matrix.platform }}
           path: |
@@ -77,7 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Resolve release tag
         id: meta
@@ -100,13 +100,13 @@ jobs:
           echo "draft=${IS_DRAFT}" >> "$GITHUB_OUTPUT"
 
       - name: Download Windows artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: installers-windows
           path: dist-release
 
       - name: Download macOS artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: installers-macos
           path: dist-release
@@ -118,29 +118,36 @@ jobs:
           sha256sum *.exe *.dmg > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: "AI Avatar Studio ${{ steps.meta.outputs.tag }}"
-          draft: ${{ steps.meta.outputs.draft == 'true' }}
-          generate_release_notes: true
-          body: |
-            ## ダウンロード
+      - name: Publish Release (gh CLI)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          IS_DRAFT: ${{ steps.meta.outputs.draft }}
+        shell: bash
+        run: |
+          cat <<'EOF' > release-notes.md
+          ## ダウンロード
 
-            お使いの OS に合わせてインストーラーをダウンロードしてください。
+          お使いの OS に合わせてインストーラーをダウンロードしてください。
 
-            - **Windows (x64)**: `AI-Avatar-Studio-Setup-*-x64.exe`
-            - **macOS (Apple Silicon / M1〜M4)**: `AI-Avatar-Studio-*-arm64.dmg`
-            - **macOS (Intel)**: `AI-Avatar-Studio-*-x64.dmg`
+          - **Windows (x64)**: `AI-Avatar-Studio-Setup-*-x64.exe`
+          - **macOS (Apple Silicon / M1〜M4)**: `AI-Avatar-Studio-*-arm64.dmg`
+          - **macOS (Intel)**: `AI-Avatar-Studio-*-x64.dmg`
 
-            ### 初回起動時の注意（未署名ビルド）
-            - **Windows**: SmartScreen の警告が出た場合は「詳細情報」→「実行」を選択してください。
-            - **macOS**: 初回はアプリを右クリック→「開く」から起動してください（または「システム設定」→「プライバシーとセキュリティ」で許可）。
+          ### 初回起動時の注意（未署名ビルド）
+          - **Windows**: SmartScreen の警告が出た場合は「詳細情報」→「実行」を選択してください。
+          - **macOS**: 初回はアプリを右クリック→「開く」から起動してください（または「システム設定」→「プライバシーとセキュリティ」で許可）。
+          EOF
 
-            ### 変更点
-          files: |
-            dist-release/*.exe
-            dist-release/*.dmg
-            dist-release/*.blockmap
-            dist-release/SHA256SUMS.txt
+          shopt -s nullglob
+          FILES=(dist-release/*.exe dist-release/*.dmg dist-release/*.blockmap dist-release/SHA256SUMS.txt)
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+          else
+            ARGS=(--title "AI Avatar Studio ${TAG}" --notes "$(cat release-notes.md)" --generate-notes)
+            if [[ "$IS_DRAFT" == "true" ]]; then
+              ARGS+=(--draft)
+            fi
+            gh release create "$TAG" "${FILES[@]}" "${ARGS[@]}"
+          fi
