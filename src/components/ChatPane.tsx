@@ -1,6 +1,9 @@
 'use client';
 
 import {
+  Download,
+  FileCode2,
+  FileText,
   Loader2,
   Mic,
   MicOff,
@@ -12,7 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { Message } from '../../shared/types';
+import type { HistoryExportFormat, Message } from '../../shared/types';
 
 export type VoiceInputMode = 'text' | 'ptt' | 'vad';
 
@@ -36,6 +39,7 @@ interface ChatPaneProps {
   onAbort: () => void;
   onRetry: () => void;
   onClearHistory?: () => void;
+  onExportHistory?: (format: HistoryExportFormat) => void;
 }
 
 function formatTime(timestamp: number): string {
@@ -65,9 +69,11 @@ export function ChatPane({
   onAbort,
   onRetry,
   onClearHistory,
+  onExportHistory,
 }: ChatPaneProps) {
   const [draft, setDraft] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -77,6 +83,7 @@ export function ChatPane({
   useEffect(() => {
     if (messages.length === 0 || isStreaming) {
       setConfirmClear(false);
+      setExportMenuOpen(false);
     }
   }, [messages.length, isStreaming]);
 
@@ -134,6 +141,52 @@ export function ChatPane({
               <RefreshCw className="h-3.5 w-3.5" />
               再試行
             </button>
+          )}
+          {onExportHistory && messages.length > 0 && !isStreaming && !confirmClear && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setExportMenuOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:border-sky-500/50 hover:bg-sky-500/10 hover:text-sky-200"
+                title="この会話を分かりやすい形式（Markdown / HTML）で保存"
+              >
+                <Download className="h-3.5 w-3.5" />
+                出力
+              </button>
+              {exportMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-20"
+                    onClick={() => setExportMenuOpen(false)}
+                    aria-hidden
+                  />
+                  <div className="absolute right-0 z-30 mt-1.5 w-48 rounded-xl border border-slate-700 bg-slate-900 p-1 shadow-2xl">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        onExportHistory('markdown');
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-slate-200 transition hover:bg-slate-800"
+                    >
+                      <FileText className="h-3.5 w-3.5 text-sky-400" />
+                      Markdown (.md) で保存
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        onExportHistory('html');
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-slate-200 transition hover:bg-slate-800"
+                    >
+                      <FileCode2 className="h-3.5 w-3.5 text-emerald-400" />
+                      HTML レポート (.html)
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           )}
           {onClearHistory && messages.length > 0 && !isStreaming && (
             confirmClear ? (

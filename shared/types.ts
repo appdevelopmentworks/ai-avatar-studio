@@ -455,6 +455,8 @@ export type LipSyncResponse =
       endpointUrl?: string;
     };
 
+export type HistoryExportFormat = 'json' | 'markdown' | 'html';
+
 export interface HistoryExportResult {
   ok: boolean;
   canceled?: boolean;
@@ -497,7 +499,11 @@ export interface DesktopAPI {
     updateTitle: (sessionId: string, title: string) => Promise<Session | null>;
     getMessages: (sessionId: string) => Promise<Message[]>;
     searchMessages: (query: string, characterId?: string) => Promise<MessageSearchResult[]>;
-    exportAllHistory: () => Promise<HistoryExportResult>;
+    exportAllHistory: (format?: HistoryExportFormat) => Promise<HistoryExportResult>;
+    exportSessionHistory: (
+      sessionId: string,
+      format: HistoryExportFormat
+    ) => Promise<HistoryExportResult>;
     clearAllHistory: () => Promise<boolean>;
   };
   memory: {

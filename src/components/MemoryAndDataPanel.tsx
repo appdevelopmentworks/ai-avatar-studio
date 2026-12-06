@@ -4,6 +4,8 @@ import {
   Brain,
   Database,
   Download,
+  FileCode2,
+  FileText,
   Film,
   Loader2,
   PlugZap,
@@ -14,6 +16,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type {
   AppSettings,
   ConnectionTestResult,
+  HistoryExportFormat,
   MemorySummary,
 } from '../../shared/types';
 import { useUiStore } from '../store/useUiStore';
@@ -62,14 +65,16 @@ export function MemoryAndDataPanel({ form, onChangeForm }: MemoryAndDataPanelPro
     await loadMemories();
   };
 
-  const handleExportHistory = async () => {
+  const handleExportHistory = async (format: HistoryExportFormat) => {
     const api = window.desktopAPI;
     if (!api) return;
-    const res = await api.sessions.exportAllHistory();
+    const res = await api.sessions.exportAllHistory(format);
     if (res.ok && res.outputPath) {
+      const label =
+        format === 'markdown' ? 'Markdown' : format === 'html' ? 'HTML レポート' : 'JSON';
       addToast({
         kind: 'success',
-        title: '会話履歴をエクスポートしました',
+        title: `会話履歴を ${label} 形式でエクスポートしました`,
         description: res.outputPath,
       });
     } else if (!res.canceled) {
@@ -357,16 +362,34 @@ export function MemoryAndDataPanel({ form, onChangeForm }: MemoryAndDataPanelPro
           会話履歴のエクスポート・削除
         </h2>
         <p className="mt-1 text-xs text-slate-400">
-          SQLite に保存された全セッション・メッセージ・長期記憶を JSON 出力または初期化できます。
+          SQLite に保存された全セッション・メッセージ・長期記憶を分かりやすくまとめて出力（Markdown / HTML レポート）または JSON バックアップ・初期化できます。
         </p>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={() => void handleExportHistory()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3.5 py-2 text-xs font-medium text-sky-200 transition hover:bg-sky-500/25"
+            onClick={() => void handleExportHistory('markdown')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/20 px-3.5 py-2 text-xs font-medium text-sky-100 transition hover:bg-sky-500/30"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Markdown (.md) でまとめて出力
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleExportHistory('html')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-medium text-emerald-100 transition hover:bg-emerald-500/25"
+          >
+            <FileCode2 className="h-3.5 w-3.5" />
+            HTML レポート (.html) で出力
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleExportHistory('json')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:bg-slate-800"
           >
             <Download className="h-3.5 w-3.5" />
-            会話履歴を JSON エクスポート
+            JSON バックアップ (.json)
           </button>
 
           <button

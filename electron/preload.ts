@@ -7,6 +7,7 @@ import type {
   ChatStreamEvent,
   DeepPartial,
   DesktopAPI,
+  HistoryExportFormat,
   LipSyncRequest,
   ManagedRuntimeAccelerator,
   ManagedRuntimeId,
@@ -57,7 +58,10 @@ const desktopAPI: DesktopAPI = {
     getMessages: (sessionId: string) => ipcRenderer.invoke('sessions:get-messages', sessionId),
     searchMessages: (query: string, characterId?: string) =>
       ipcRenderer.invoke('sessions:search-messages', query, characterId),
-    exportAllHistory: () => ipcRenderer.invoke('sessions:export-history'),
+    exportAllHistory: (format?: HistoryExportFormat) =>
+      ipcRenderer.invoke('sessions:export-history', format),
+    exportSessionHistory: (sessionId: string, format: HistoryExportFormat) =>
+      ipcRenderer.invoke('sessions:export-session', sessionId, format),
     clearAllHistory: () => ipcRenderer.invoke('sessions:clear-all'),
   },
   memory: {

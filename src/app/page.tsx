@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AvatarState, ChatStreamEvent } from '../../shared/types';
+import type { AvatarState, ChatStreamEvent, HistoryExportFormat } from '../../shared/types';
 import { SPEAKING_AVATAR_STATES } from '../../shared/types';
 import { AvatarPlayer } from '../components/AvatarPlayer';
 import { ChatPane, type VoiceInputMode } from '../components/ChatPane';
@@ -868,6 +868,27 @@ export default function MainDialoguePage() {
     });
   };
 
+  const handleExportCurrentSession = async (format: HistoryExportFormat) => {
+    const api = window.desktopAPI;
+    if (!api || !activeSessionId) return;
+    const res = await api.sessions.exportSessionHistory(activeSessionId, format);
+    if (res.ok && res.outputPath) {
+      const label =
+        format === 'markdown' ? 'Markdown' : format === 'html' ? 'HTML レポート' : 'JSON';
+      addToast({
+        kind: 'success',
+        title: `この会話を ${label} 形式で出力しました`,
+        description: res.outputPath,
+      });
+    } else if (!res.canceled) {
+      addToast({
+        kind: 'error',
+        title: '会話の出力に失敗しました',
+        description: res.message,
+      });
+    }
+  };
+
   const handleSearch = async (query: string) => {
     const api = window.desktopAPI;
     if (!api) return;
@@ -1292,6 +1313,7 @@ export default function MainDialoguePage() {
               onAbort={() => void handleAbort()}
               onRetry={handleRetry}
               onClearHistory={() => void handleClearCurrentMessages()}
+              onExportHistory={(format) => void handleExportCurrentSession(format)}
             />
           </div>
         )}
