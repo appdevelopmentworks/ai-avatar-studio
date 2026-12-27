@@ -143,6 +143,7 @@ MacおよびWindowsで動作する、音声・テキスト対話型のデスク�
 ├── secrets.enc                # Electron safeStorage暗号化済みAPIキー辞書
 ├── history.sqlite             # 会話履歴・記憶管理用SQLite DB
 ├── logs/                      # アプリケーションログ
+├── knowledge/                 # RAG 登録ドキュメント原本コピー（再インデックス用）
 └── characters/
     └── <character_id>/
         ├── profile.json       # キャラクター定義・音声上書き・動画マッピング
@@ -315,6 +316,18 @@ ai-avatar-studio/
 * **実装範囲:** `electron-builder` によるMac (`.dmg`) / Win (`.exe`) ビルド検証（`better-sqlite3` ネイティブモジュール再ビルド含む）、SQLite長期記憶の自動要約＆プロンプト注入、任意オプションとして外部リアルタイムリップシンクAPI（MuseTalk等）連携。
 * **受け入れ基準:**
   * WindowsおよびMac実機でインストーラーから単体起動し、クラウドモードが低スペックPCでも安定動作する。
+
+### Phase 5 (v0.2.0): ハイブリッド RAG（ローカル／クラウド両対応ドキュメント参照）
+* **実装範囲:**
+  * **対応形式**: PDF（`unpdf` によるページ単位抽出・スキャン PDF 警告）、Markdown（見出し階層パンくず分割）、テキスト（UTF-8 / Shift_JIS 自動判別・行番号分割）。
+  * **SQLite スキーマ（Schema v2）**: `rag_documents`、`rag_chunks`（`Float32Array` BLOB ベクトル保存・追加ネイティブ依存なし）、`rag_chunks_fts`（FTS5 `trigram` トークナイザによる日本語部分一致索引）。原本は `<DATA_ROOT>/knowledge/` に保持し、会話履歴全削除（`clearAllHistory`）でも共通／キャラ専用ナレッジを保護。
+  * **Embedding プロバイダー抽象化**: `ollama`（完全ローカル `/api/embed`・旧版 `/api/embeddings` フォールバック）、`gemini`（クラウド `:batchEmbedContents`）、`openai_compatible`（`/embeddings`）、`keyword_only`（Embedding 不要モード）。設定プリセットと連動し、任意でローカル失敗時のクラウドフォールバックに対応。
+  * **ハイブリッド検索 & 回答制御**: コサイン類似度＋FTS5 `trigram`/日本語短語スコアの RRF 統合、小規模資料（既定 4,000 文字以下）の自動全文参照モード、3 段階スコープ（`global` / `character` / `session`）、社内規則・法令向け「厳格モード」。
+  * **出典表示 & TTS 分離**: LLM 出力の `[ref:N]` タグを `StreamTagParser` で TTS 入力・表示本文から自動除去し、`messages.metadata_json.citations` に保存。チャット欄に展開可能な参照元バッジを表示し、Markdown / HTML 履歴エクスポートへも反映。
+  * **UI**: ナレッジ資料管理ドロワー（`KnowledgeDrawer.tsx`）、設定画面 RAG パネル（`RagSettingsPanel.tsx`・接続テスト・一括再インデックス）。
+* **受け入れ基準:**
+  * PDF / `.md` / `.txt` を取り込み、ローカル完結（Ollama / キーワード）とクラウド（Gemini Embedding）の両方で検索・出典付き回答が動作する。
+  * `[ref:N]` が音声読み上げへ混入せず、チャット欄で出典抜粋を確認できる。
 
 ---
 
