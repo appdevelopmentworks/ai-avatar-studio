@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 import type {
   AppSettings,
   CharacterAssetSlot,
@@ -13,6 +13,7 @@ import type {
   ManagedRuntimeId,
   ManagedRuntimeLogEvent,
   ManagedRuntimeState,
+  RagScope,
   SecretKeyName,
   STTTranscribeRequest,
   TTSSynthesizeRequest,
@@ -111,6 +112,59 @@ const desktopAPI: DesktopAPI = {
       ipcRenderer.invoke('connection:test-tts', settingsOverride, characterId),
     testSTT: (settingsOverride?: AppSettings) =>
       ipcRenderer.invoke('connection:test-stt', settingsOverride),
+    testEmbedding: (settingsOverride?: AppSettings) =>
+      ipcRenderer.invoke('connection:test-embedding', settingsOverride),
+  },
+  rag: {
+    listDocuments: (filter?: {
+      characterId?: string;
+      sessionId?: string;
+      includeDisabled?: boolean;
+    }) => ipcRenderer.invoke('rag:list', filter),
+    pickAndAddDocuments: (options: {
+      scope: RagScope;
+      characterId?: string | null;
+      sessionId?: string | null;
+    }) => ipcRenderer.invoke('rag:pick-add', options),
+    addDocumentsFromPaths: (options: {
+      filePaths: string[];
+      scope: RagScope;
+      characterId?: string | null;
+      sessionId?: string | null;
+    }) => ipcRenderer.invoke('rag:add-paths', options),
+    addDocumentsFromBuffers: (options: {
+      files: Array<{ fileName: string; base64: string }>;
+      scope: RagScope;
+      characterId?: string | null;
+      sessionId?: string | null;
+    }) => ipcRenderer.invoke('rag:add-buffers', options),
+    getPathForDroppedFile: (file: File) => {
+      try {
+        return webUtils.getPathForFile(file);
+      } catch {
+        return '';
+      }
+    },
+    updateDocument: (
+      documentId: string,
+      patch: {
+        title?: string;
+        enabled?: boolean;
+        scope?: RagScope;
+        characterId?: string | null;
+        sessionId?: string | null;
+      }
+    ) => ipcRenderer.invoke('rag:update', documentId, patch),
+    deleteDocument: (documentId: string) => ipcRenderer.invoke('rag:delete', documentId),
+    getDocumentChunks: (documentId: string, limit?: number) =>
+      ipcRenderer.invoke('rag:get-chunks', documentId, limit),
+    reindexDocument: (documentId: string) => ipcRenderer.invoke('rag:reindex', documentId),
+    reindexAll: () => ipcRenderer.invoke('rag:reindex-all'),
+    testSearch: (params: {
+      query: string;
+      characterId: string;
+      sessionId?: string | null;
+    }) => ipcRenderer.invoke('rag:test-search', params),
   },
   window: {
     getMode: () => ipcRenderer.invoke('window:get-mode'),

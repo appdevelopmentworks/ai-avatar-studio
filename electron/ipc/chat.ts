@@ -22,6 +22,10 @@ import {
   buildLongTermMemoryPromptBlock,
   maybeAutoSummarizeSession,
 } from '../services/memory';
+import {
+  retrieveRagContext,
+  splitAvatarTagsAndFinalizeCitations,
+} from '../services/rag/service';
 import { formatWebSearchContext, searchTavily } from '../services/search/tavily';
 import type { MainAppContext } from './context';
 
@@ -185,6 +189,23 @@ export function registerChatIpc(ctx: MainAppContext): void {
               content: msg.content,
             }));
 
+          const latestUserQuery =
+            [...historyMessages].reverse().find((m) => m.role === 'user')?.content ?? trimmedContent;
+
+          const ragResult = settings.rag?.enabled
+            ? await retrieveRagContext(ctx, {
+                query: latestUserQuery,
+                characterId: request.characterId,
+                sessionId: request.sessionId,
+                signal: controller.signal,
+                overrideSettings: settings,
+              })
+            : { mode: 'none' as const, hits: [], promptBlock: '' };
+
+          if (ragResult.promptBlock) {
+            systemPrompt += ragResult.promptBlock;
+          }
+
           const runWithProvider = async (providerId: LLMProviderId) => {
             const built = createLLMProviderById(ctx, settings, providerId);
             activeProviderId = built.provider.id;
@@ -282,6 +303,10 @@ export function registerChatIpc(ctx: MainAppContext): void {
           const parsed = parseCompleteText(result.rawContent, {
             sentenceSplitPattern: settings.tts.sentenceSplitPattern,
           });
+          const { avatarTags, citations } = splitAvatarTagsAndFinalizeCitations(
+            parsed.tags,
+            ragResult.hits
+          );
 
           const cleanText = parsed.cleanText || '（応答が空でした）';
           const savedAssistant = repo.addMessage({
@@ -292,7 +317,8 @@ export function registerChatIpc(ctx: MainAppContext): void {
             provider: activeProviderId,
             model: result.model,
             metadata: {
-              tags: parsed.tags.map((t) => t.full),
+              tags: avatarTags,
+              citations: citations.length > 0 ? citations : undefined,
               latencyMs: result.latencyMs,
             },
           });
@@ -324,6 +350,7 @@ export function registerChatIpc(ctx: MainAppContext): void {
               const parsed = parseCompleteText(accumulatedRaw, {
                 sentenceSplitPattern: settings.tts.sentenceSplitPattern,
               });
+              const { avatarTags } = splitAvatarTagsAndFinalizeCitations(parsed.tags, []);
               if (parsed.cleanText.length > 0) {
                 partialMessage = repo.addMessage({
                   sessionId: request.sessionId,
@@ -333,7 +360,7 @@ export function registerChatIpc(ctx: MainAppContext): void {
                   provider: activeProviderId,
                   model: modelName || null,
                   metadata: {
-                    tags: parsed.tags.map((t) => t.full),
+                    tags: avatarTags,
                     aborted: true,
                   },
                 });

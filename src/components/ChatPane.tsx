@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  BookOpen,
   Download,
   FileCode2,
   FileText,
@@ -15,7 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { HistoryExportFormat, Message } from '../../shared/types';
+import type { HistoryExportFormat, Message, RagCitation } from '../../shared/types';
 
 export type VoiceInputMode = 'text' | 'ptt' | 'vad';
 
@@ -40,7 +41,17 @@ interface ChatPaneProps {
   onRetry: () => void;
   onClearHistory?: () => void;
   onExportHistory?: (format: HistoryExportFormat) => void;
+  activeRagDocCount?: number;
+  ragEnabled?: boolean;
+  onOpenKnowledge?: () => void;
 }
+
+const CITATION_MODE_LABELS: Record<RagCitation['retrievalMode'], string> = {
+  hybrid: 'ハイブリッド',
+  vector: 'ベクトル',
+  keyword: 'キーワード',
+  fulltext: '全文参照',
+};
 
 function formatTime(timestamp: number): string {
   return new Date(timestamp).toLocaleTimeString('ja-JP', {
@@ -70,10 +81,14 @@ export function ChatPane({
   onRetry,
   onClearHistory,
   onExportHistory,
+  activeRagDocCount = 0,
+  ragEnabled = false,
+  onOpenKnowledge,
 }: ChatPaneProps) {
   const [draft, setDraft] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [expandedCitationKey, setExpandedCitationKey] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -240,6 +255,7 @@ export function ChatPane({
         {messages.map((msg) => {
           const isUser = msg.role === 'user';
           const tags = Array.from(new Set(msg.metadata?.tags ?? []));
+          const citations = !isUser ? (msg.metadata?.citations ?? []) : [];
           return (
             <div
               key={msg.id}
@@ -253,6 +269,70 @@ export function ChatPane({
                 }`}
               >
                 <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+
+                {citations.length > 0 && (
+                  <div className="mt-2.5 border-t border-slate-800/90 pt-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-300/90">
+                        <BookOpen className="h-3 w-3" />
+                        参照元:
+                      </span>
+                      {citations.map((c) => {
+                        const key = `${msg.id}-${c.documentId}-${c.refIndex}`;
+                        const isOpen = expandedCitationKey === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() =>
+                              setExpandedCitationKey(isOpen ? null : key)
+                            }
+                            className={`inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] transition ${
+                              c.cited
+                                ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                                : 'border-slate-700/80 bg-slate-950/70 text-slate-300 hover:border-slate-600'
+                            }`}
+                            title={`${c.documentTitle} (${c.locator}) — クリックで抜粋を表示`}
+                          >
+                            <FileText className="h-2.5 w-2.5 shrink-0" />
+                            <span className="truncate max-w-[140px]">
+                              {c.documentTitle}
+                            </span>
+                            <span className="shrink-0 font-mono opacity-80">
+                              {c.locator}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {citations.map((c) => {
+                      const key = `${msg.id}-${c.documentId}-${c.refIndex}`;
+                      if (expandedCitationKey !== key) return null;
+                      return (
+                        <div
+                          key={`${key}-detail`}
+                          className="mt-2 rounded-lg border border-emerald-500/30 bg-slate-950/90 p-2.5 text-[11px]"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-emerald-300">
+                            <span className="font-semibold">
+                              [ref:{c.refIndex}] {c.documentTitle} · {c.locator}
+                            </span>
+                            <span className="font-mono text-slate-400">
+                              {CITATION_MODE_LABELS[c.retrievalMode]}
+                              {c.retrievalMode !== 'fulltext'
+                                ? ` · ${Math.round(c.score * 100)}%`
+                                : ''}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 whitespace-pre-wrap leading-relaxed text-slate-300">
+                            {c.snippet}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-1.5 px-1 text-[10px] text-slate-500">
                 <span>{formatTime(msg.createdAt)}</span>
@@ -328,25 +408,42 @@ export function ChatPane({
           ))}
         </div>
 
-        <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-slate-400">
-          {isTranscribing ? (
-            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-400" />
-          ) : inputMode === 'vad' ? (
-            isMicAutoMuted ? (
-              <MicOff className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-            ) : (
-              <Radio
-                className={`h-3.5 w-3.5 shrink-0 ${
-                  isUserSpeaking
-                    ? 'animate-pulse text-rose-400'
-                    : isMicActive
-                      ? 'text-emerald-400'
-                      : 'text-slate-500'
-                }`}
-              />
-            )
-          ) : null}
-          <span className="truncate">{micStatusText}</span>
+        <div className="flex min-w-0 items-center gap-2 text-[11px] text-slate-400">
+          {onOpenKnowledge && (
+            <button
+              type="button"
+              onClick={onOpenKnowledge}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
+                ragEnabled && activeRagDocCount > 0
+                  ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                  : 'border-slate-700/80 bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+              }`}
+              title="参照資料 (RAG) を管理"
+            >
+              <BookOpen className="h-3 w-3" />
+              資料 {activeRagDocCount}
+            </button>
+          )}
+          <div className="flex min-w-0 items-center gap-1.5">
+            {isTranscribing ? (
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-400" />
+            ) : inputMode === 'vad' ? (
+              isMicAutoMuted ? (
+                <MicOff className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+              ) : (
+                <Radio
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    isUserSpeaking
+                      ? 'animate-pulse text-rose-400'
+                      : isMicActive
+                        ? 'text-emerald-400'
+                        : 'text-slate-500'
+                  }`}
+                />
+              )
+            ) : null}
+            <span className="truncate">{micStatusText}</span>
+          </div>
         </div>
       </div>
 

@@ -157,6 +157,16 @@ export function formatHistoryAsMarkdown(bundle: HistoryExportBundle): string {
         lines.push(`_タグ: ${uniqueTags.map((t) => `\`${t}\``).join(' ')}_`);
         lines.push('');
       }
+
+      const citations = msg.metadata?.citations ?? [];
+      if (!isUser && citations.length > 0) {
+        lines.push('**参照資料:**');
+        for (const c of citations) {
+          const mark = c.cited ? '引用' : '候補';
+          lines.push(`- [${mark}] **${c.documentTitle}** (${c.locator}): ${c.snippet}`);
+        }
+        lines.push('');
+      }
     }
 
     if (idx < bundle.sessions.length - 1) {
@@ -238,6 +248,16 @@ export function formatHistoryAsHtml(bundle: HistoryExportBundle): string {
                               .map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`)
                               .join('')}</div>`
                           : '';
+                      const citations = msg.metadata?.citations ?? [];
+                      const citationsHtml =
+                        !isUser && citations.length > 0
+                          ? `<div class="msg-citations"><div class="citations-title">参照資料</div><ul>${citations
+                              .map(
+                                (c) =>
+                                  `<li><strong>${escapeHtml(c.documentTitle)}</strong> (${escapeHtml(c.locator)}): ${escapeHtml(c.snippet)}</li>`
+                              )
+                              .join('')}</ul></div>`
+                          : '';
 
                       return `<div class="msg-row ${isUser ? 'is-user' : 'is-assistant'}">
                         <div class="bubble">
@@ -246,6 +266,7 @@ export function formatHistoryAsHtml(bundle: HistoryExportBundle): string {
                             <span class="msg-meta">${escapeHtml(metaBits.join(' · '))}</span>
                           </div>
                           <div class="msg-body">${escapeHtml(msg.content)}</div>
+                          ${citationsHtml}
                           ${tagsHtml}
                         </div>
                       </div>`;
@@ -462,6 +483,23 @@ export function formatHistoryAsHtml(bundle: HistoryExportBundle): string {
       color: #334155;
       border-radius: 6px;
       padding: 1px 6px;
+    }
+    .msg-citations {
+      margin-top: 10px;
+      padding: 8px 10px;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #166534;
+    }
+    .citations-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .msg-citations ul {
+      margin: 0;
+      padding-left: 16px;
     }
     .empty, .empty-note {
       color: var(--muted);

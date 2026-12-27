@@ -33,6 +33,7 @@ import type {
   WebSearchProviderId,
 } from '../../../shared/types';
 import { MemoryAndDataPanel } from '../../components/MemoryAndDataPanel';
+import { RagSettingsPanel } from '../../components/RagSettingsPanel';
 import { RuntimeManagerPanel } from '../../components/RuntimeManagerPanel';
 import { ToastBanner } from '../../components/ToastBanner';
 import { playBase64AudioOnce } from '../../lib/audioQueue';
@@ -66,6 +67,11 @@ const PRESETS: readonly PresetDefinition[] = [
         ...current.stt,
         provider: 'faster_whisper_local',
       },
+      rag: {
+        ...current.rag,
+        embeddingProvider: 'ollama',
+        fallbackToCloudOnError: false,
+      },
     }),
   },
   {
@@ -88,6 +94,11 @@ const PRESETS: readonly PresetDefinition[] = [
         ...current.stt,
         provider: 'gemini_audio',
       },
+      rag: {
+        ...current.rag,
+        embeddingProvider: 'gemini',
+        fallbackToCloudOnError: false,
+      },
     }),
   },
   {
@@ -109,6 +120,11 @@ const PRESETS: readonly PresetDefinition[] = [
       stt: {
         ...current.stt,
         provider: 'gemini_audio',
+      },
+      rag: {
+        ...current.rag,
+        embeddingProvider: 'ollama',
+        fallbackToCloudOnError: true,
       },
     }),
   },
@@ -1956,6 +1972,9 @@ export default function SettingsPage() {
               </label>
             </div>
           </section>
+
+          {/* 4.2 RAG (Document Retrieval & Embeddings) */}
+          <RagSettingsPanel form={form} onChangeForm={setForm} />
 
           {/* 4.5 Long-Term Memory, Lip-Sync Hook, and History Export/Clear */}
           <MemoryAndDataPanel form={form} onChangeForm={setForm} />

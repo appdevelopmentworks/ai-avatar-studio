@@ -12,6 +12,7 @@ import {
   session,
 } from 'electron';
 import type { WindowMode } from '../shared/types';
+import { RagRepository } from './db/ragRepository';
 import { ChatRepository } from './db/repository';
 import { initializeDatabase } from './db/sqlite';
 import { registerAllIpcHandlers } from './ipc';
@@ -130,6 +131,7 @@ let currentWindowMode: WindowMode = 'normal';
 let isSwitchingWindow = false;
 let dbInstance: Database.Database | null = null;
 let repositoryInstance: ChatRepository | null = null;
+let ragRepositoryInstance: RagRepository | null = null;
 let settingsServiceInstance: SettingsService | null = null;
 let runtimeManagerInstance: RuntimeManager | null = null;
 
@@ -405,6 +407,7 @@ function bootstrapServices(): MainAppContext {
     }
     dbInstance = initializeDatabase(settingsService.getDatabasePath());
     repositoryInstance = new ChatRepository(dbInstance);
+    ragRepositoryInstance = new RagRepository(dbInstance);
   };
 
   openDb();
@@ -424,6 +427,12 @@ function bootstrapServices(): MainAppContext {
         openDb();
       }
       return repositoryInstance!;
+    },
+    getRagRepository: () => {
+      if (!ragRepositoryInstance) {
+        openDb();
+      }
+      return ragRepositoryInstance!;
     },
     reloadDataRoot: () => {
       secretStore.setDataRoot(settingsService.getDataRootPath());
@@ -480,6 +489,7 @@ app.on('before-quit', () => {
     }
     dbInstance = null;
     repositoryInstance = null;
+    ragRepositoryInstance = null;
   }
   settingsServiceInstance = null;
 });

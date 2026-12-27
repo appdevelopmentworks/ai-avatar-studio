@@ -116,6 +116,28 @@ export function createDefaultSettings(): AppSettings {
         endpointUrl: '',
       },
     },
+    rag: {
+      enabled: true,
+      embeddingProvider: 'ollama',
+      fallbackToCloudOnError: false,
+      strictMode: false,
+      topK: 5,
+      minScore: 0.15,
+      chunkSize: 600,
+      chunkOverlap: 100,
+      fullTextThresholdChars: 4000,
+      ollama: {
+        baseUrl: 'http://127.0.0.1:11434',
+        model: 'bge-m3',
+      },
+      gemini: {
+        model: 'gemini-embedding-001',
+      },
+      openai_compatible: {
+        baseUrl: 'http://127.0.0.1:8000/v1',
+        model: 'text-embedding-3-small',
+      },
+    },
     runtimes: {
       faster_whisper: {
         port: 8001,
@@ -252,6 +274,7 @@ export class SettingsService {
     fs.mkdirSync(root, { recursive: true });
     fs.mkdirSync(path.join(root, 'logs'), { recursive: true });
     fs.mkdirSync(path.join(root, 'characters'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'knowledge'), { recursive: true });
   }
 
   private getSettingsFilePath(): string {
@@ -314,6 +337,12 @@ export class SettingsService {
 
   getCharactersRootPath(): string {
     return path.join(this.resolvedDataRoot, 'characters');
+  }
+
+  getKnowledgeRootPath(): string {
+    const dir = path.join(this.resolvedDataRoot, 'knowledge');
+    fs.mkdirSync(dir, { recursive: true });
+    return dir;
   }
 
   getDatabasePath(): string {

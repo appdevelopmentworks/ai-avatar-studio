@@ -15,6 +15,7 @@ export interface ToastItem {
 interface UiState {
   isChatPaneOpen: boolean;
   isSessionDrawerOpen: boolean;
+  isKnowledgeDrawerOpen: boolean;
   isAudioMuted: boolean;
   isInitialized: boolean;
   settings: AppSettings | null;
@@ -23,6 +24,7 @@ interface UiState {
   toggleChatPane: () => void;
   setChatPaneOpen: (open: boolean) => void;
   setSessionDrawerOpen: (open: boolean) => void;
+  setKnowledgeDrawerOpen: (open: boolean) => void;
   toggleAudioMuted: () => void;
   setInitialized: (ready: boolean) => void;
   setSettings: (settings: AppSettings) => void;
@@ -41,6 +43,7 @@ const DEFAULT_SECRET_STATUS: SecretStatusMap = {
 export const useUiStore = create<UiState>((set) => ({
   isChatPaneOpen: true,
   isSessionDrawerOpen: false,
+  isKnowledgeDrawerOpen: false,
   isAudioMuted: false,
   isInitialized: false,
   settings: null,
@@ -50,6 +53,7 @@ export const useUiStore = create<UiState>((set) => ({
   toggleChatPane: () => set((state) => ({ isChatPaneOpen: !state.isChatPaneOpen })),
   setChatPaneOpen: (open) => set({ isChatPaneOpen: open }),
   setSessionDrawerOpen: (open) => set({ isSessionDrawerOpen: open }),
+  setKnowledgeDrawerOpen: (open) => set({ isKnowledgeDrawerOpen: open }),
   toggleAudioMuted: () => set((state) => ({ isAudioMuted: !state.isAudioMuted })),
   setInitialized: (ready) => set({ isInitialized: ready }),
   setSettings: (settings) => set({ settings }),

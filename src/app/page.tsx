@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  BookOpen,
   EyeOff,
   Globe,
   GripHorizontal,
@@ -25,6 +26,7 @@ import type { AvatarState, ChatStreamEvent, HistoryExportFormat } from '../../sh
 import { SPEAKING_AVATAR_STATES } from '../../shared/types';
 import { AvatarPlayer } from '../components/AvatarPlayer';
 import { ChatPane, type VoiceInputMode } from '../components/ChatPane';
+import { KnowledgeDrawer } from '../components/KnowledgeDrawer';
 import { SessionDrawer } from '../components/SessionDrawer';
 import { SubtitleBar } from '../components/SubtitleBar';
 import { ToastBanner } from '../components/ToastBanner';
@@ -48,6 +50,8 @@ export default function MainDialoguePage() {
   const toggleChatPane = useUiStore((s) => s.toggleChatPane);
   const isSessionDrawerOpen = useUiStore((s) => s.isSessionDrawerOpen);
   const setSessionDrawerOpen = useUiStore((s) => s.setSessionDrawerOpen);
+  const isKnowledgeDrawerOpen = useUiStore((s) => s.isKnowledgeDrawerOpen);
+  const setKnowledgeDrawerOpen = useUiStore((s) => s.setKnowledgeDrawerOpen);
   const isAudioMuted = useUiStore((s) => s.isAudioMuted);
   const toggleAudioMuted = useUiStore((s) => s.toggleAudioMuted);
   const settings = useUiStore((s) => s.settings);
@@ -89,6 +93,7 @@ export default function MainDialoguePage() {
 
   const [filterByCharacter, setFilterByCharacter] = useState(true);
   const [desktopMissing, setDesktopMissing] = useState(false);
+  const [activeRagDocCount, setActiveRagDocCount] = useState(0);
 
   // Pet Mode state
   const [isPetMode, setIsPetMode] = useState(false);
@@ -687,6 +692,9 @@ export default function MainDialoguePage() {
           currentCharProfile?.motions.fallbackSpeakingState ?? 'speaking_neutral';
 
         for (const tag of parsed.tags) {
+          if (tag.key === 'ref') {
+            continue;
+          }
           appendTag(tag.full);
           const mappedState = resolveAvatarStateFromTag(tag.full, currentCharProfile);
           if (mappedState) {
@@ -904,6 +912,25 @@ export default function MainDialoguePage() {
     );
     setSearchState(query, results, false);
   };
+
+  const refreshActiveRagCount = useCallback(async () => {
+    const api = window.desktopAPI;
+    if (!api || !activeCharacterId) return;
+    try {
+      const docs = await api.rag.listDocuments({
+        characterId: activeCharacterId,
+        sessionId: activeSessionId ?? undefined,
+        includeDisabled: false,
+      });
+      setActiveRagDocCount(docs.length);
+    } catch {
+      setActiveRagDocCount(0);
+    }
+  }, [activeCharacterId, activeSessionId]);
+
+  useEffect(() => {
+    void refreshActiveRagCount();
+  }, [refreshActiveRagCount]);
 
   const handleToggleSubtitles = async () => {
     const api = window.desktopAPI;
@@ -1170,6 +1197,25 @@ export default function MainDialoguePage() {
             <Users className="h-3.5 w-3.5 text-violet-400" />
             キャラ管理
           </Link>
+
+          <button
+            type="button"
+            onClick={() => setKnowledgeDrawerOpen(true)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+              settings?.rag?.enabled && activeRagDocCount > 0
+                ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                : 'border-slate-800 bg-slate-900 text-slate-200 hover:border-slate-700 hover:bg-slate-800'
+            }`}
+            title="ナレッジ資料 (RAG: PDF / Markdown / テキスト) を管理"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-emerald-400" />
+            資料
+            {activeRagDocCount > 0 && (
+              <span className="rounded-full bg-emerald-500/25 px-1.5 py-0.2 text-[10px] font-semibold text-emerald-100">
+                {activeRagDocCount}
+              </span>
+            )}
+          </button>
         </div>
 
         <div className="flex items-center gap-2">
@@ -1314,6 +1360,9 @@ export default function MainDialoguePage() {
               onRetry={handleRetry}
               onClearHistory={() => void handleClearCurrentMessages()}
               onExportHistory={(format) => void handleExportCurrentSession(format)}
+              activeRagDocCount={activeRagDocCount}
+              ragEnabled={Boolean(settings?.rag?.enabled)}
+              onOpenKnowledge={() => setKnowledgeDrawerOpen(true)}
             />
           </div>
         )}
@@ -1337,6 +1386,17 @@ export default function MainDialoguePage() {
         onSelectSession={(id) => void handleSelectSession(id)}
         onDeleteSession={(id) => void handleDeleteSession(id)}
         onSearch={(q) => void handleSearch(q)}
+      />
+
+      <KnowledgeDrawer
+        open={isKnowledgeDrawerOpen}
+        characterId={activeCharacterId}
+        characterName={activeCharacter?.profile.name ?? 'キャラクター'}
+        sessionId={activeSessionId}
+        settings={settings}
+        onSettingsUpdated={(updated) => setSettings(updated)}
+        onDocumentsChanged={() => void refreshActiveRagCount()}
+        onClose={() => setKnowledgeDrawerOpen(false)}
       />
     </div>
   );

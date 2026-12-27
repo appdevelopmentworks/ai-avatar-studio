@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 
-export const CURRENT_SCHEMA_VERSION = '1';
+export const CURRENT_SCHEMA_VERSION = '2';
 
 const SCHEMA_SQL = `
 -- スキーマバージョン管理
@@ -70,6 +70,81 @@ END;
 CREATE TRIGGER IF NOT EXISTS messages_au AFTER UPDATE ON messages BEGIN
   INSERT INTO messages_fts(messages_fts, rowid, content) VALUES ('delete', old.rowid, old.content);
   INSERT INTO messages_fts(rowid, content) VALUES (new.rowid, new.content);
+END;
+
+-- RAG ナレッジドキュメント管理テーブル
+CREATE TABLE IF NOT EXISTS rag_documents (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  file_name TEXT NOT NULL,
+  file_format TEXT NOT NULL CHECK (file_format IN ('pdf', 'markdown', 'text')),
+  stored_path TEXT NOT NULL,
+  file_size INTEGER NOT NULL DEFAULT 0,
+  file_hash TEXT NOT NULL,
+  scope TEXT NOT NULL CHECK (scope IN ('global', 'character', 'session')),
+  character_id TEXT,
+  session_id TEXT,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'ready' CHECK (status IN ('ready', 'indexing', 'error')),
+  chunk_count INTEGER NOT NULL DEFAULT 0,
+  total_chars INTEGER NOT NULL DEFAULT 0,
+  page_count INTEGER,
+  embedding_provider TEXT,
+  embedding_model TEXT,
+  embedding_dim INTEGER,
+  error_message TEXT,
+  warning_message TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
+-- RAG チャンク＋埋め込みベクトル（Float32Array BLOB）テーブル
+CREATE TABLE IF NOT EXISTS rag_chunks (
+  id TEXT PRIMARY KEY,
+  document_id TEXT NOT NULL,
+  chunk_index INTEGER NOT NULL,
+  content TEXT NOT NULL,
+  locator TEXT NOT NULL,
+  page_number INTEGER,
+  section_title TEXT,
+  char_count INTEGER NOT NULL,
+  embedding_blob BLOB,
+  embedding_dim INTEGER,
+  created_at INTEGER NOT NULL,
+  FOREIGN KEY (document_id) REFERENCES rag_documents(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_rag_docs_scope
+  ON rag_documents(scope, character_id, session_id, enabled);
+
+CREATE INDEX IF NOT EXISTS idx_rag_chunks_doc_idx
+  ON rag_chunks(document_id, chunk_index ASC);
+
+-- 日本語部分一致・条文番号・固有名詞向け FTS5 trigram 仮想テーブル
+CREATE VIRTUAL TABLE IF NOT EXISTS rag_chunks_fts USING fts5(
+  content,
+  section_title,
+  content='rag_chunks',
+  content_rowid='rowid',
+  tokenize='trigram'
+);
+
+CREATE TRIGGER IF NOT EXISTS rag_chunks_ai AFTER INSERT ON rag_chunks BEGIN
+  INSERT INTO rag_chunks_fts(rowid, content, section_title)
+  VALUES (new.rowid, new.content, COALESCE(new.section_title, ''));
+END;
+
+CREATE TRIGGER IF NOT EXISTS rag_chunks_ad AFTER DELETE ON rag_chunks BEGIN
+  INSERT INTO rag_chunks_fts(rag_chunks_fts, rowid, content, section_title)
+  VALUES ('delete', old.rowid, old.content, COALESCE(old.section_title, ''));
+END;
+
+CREATE TRIGGER IF NOT EXISTS rag_chunks_au AFTER UPDATE ON rag_chunks BEGIN
+  INSERT INTO rag_chunks_fts(rag_chunks_fts, rowid, content, section_title)
+  VALUES ('delete', old.rowid, old.content, COALESCE(old.section_title, ''));
+  INSERT INTO rag_chunks_fts(rowid, content, section_title)
+  VALUES (new.rowid, new.content, COALESCE(new.section_title, ''));
 END;
 `;
 

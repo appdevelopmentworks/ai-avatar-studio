@@ -29,7 +29,13 @@ export type CharacterStyle = 'anime' | 'photorealistic';
 export type LLMProviderId = 'ollama' | 'gemini' | 'openrouter' | 'openai_compatible';
 export type TTSProviderId = 'irodori' | 'voicevox' | 'gemini_tts';
 export type STTProviderId = 'faster_whisper_local' | 'gemini_audio' | 'web_speech';
+export type EmbeddingProviderId = 'ollama' | 'gemini' | 'openai_compatible' | 'keyword_only';
 export type ProfilePresetId = 'local' | 'cloud' | 'hybrid' | 'custom';
+
+export type RagScope = 'global' | 'character' | 'session';
+export type RagSourceFormat = 'pdf' | 'markdown' | 'text';
+export type RagDocumentStatus = 'ready' | 'indexing' | 'error';
+export type RagRetrievalMode = 'hybrid' | 'vector' | 'keyword' | 'fulltext' | 'none';
 
 export type SecretKeyName =
   | 'GEMINI_API_KEY'
@@ -165,6 +171,28 @@ export interface AppSettings {
       endpointUrl: string;
     };
   };
+  rag: {
+    enabled: boolean;
+    embeddingProvider: EmbeddingProviderId;
+    fallbackToCloudOnError: boolean;
+    strictMode: boolean;
+    topK: number;
+    minScore: number;
+    chunkSize: number;
+    chunkOverlap: number;
+    fullTextThresholdChars: number;
+    ollama: {
+      baseUrl: string;
+      model: string;
+    };
+    gemini: {
+      model: string;
+    };
+    openai_compatible: {
+      baseUrl: string;
+      model: string;
+    };
+  };
   runtimes: {
     faster_whisper: {
       port: number;
@@ -272,8 +300,78 @@ export interface Session {
 
 export type MessageRole = 'user' | 'assistant' | 'system';
 
+export interface RagCitation {
+  refIndex: number;
+  documentId: string;
+  documentTitle: string;
+  fileName: string;
+  fileFormat: RagSourceFormat;
+  locator: string;
+  snippet: string;
+  score: number;
+  retrievalMode: Exclude<RagRetrievalMode, 'none'>;
+  cited: boolean;
+}
+
+export interface RagDocument {
+  id: string;
+  title: string;
+  fileName: string;
+  fileFormat: RagSourceFormat;
+  fileSize: number;
+  fileHash: string;
+  scope: RagScope;
+  characterId: string | null;
+  sessionId: string | null;
+  enabled: boolean;
+  status: RagDocumentStatus;
+  chunkCount: number;
+  totalChars: number;
+  pageCount: number | null;
+  embeddingProvider: EmbeddingProviderId | null;
+  embeddingModel: string | null;
+  embeddingDim: number | null;
+  errorMessage: string | null;
+  warningMessage: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface RagChunkPreview {
+  id: string;
+  documentId: string;
+  chunkIndex: number;
+  content: string;
+  locator: string;
+  pageNumber: number | null;
+  sectionTitle: string | null;
+  charCount: number;
+  hasEmbedding: boolean;
+}
+
+export interface RagAddFilesResult {
+  ok: boolean;
+  canceled?: boolean;
+  added: RagDocument[];
+  errors: Array<{ fileName: string; message: string }>;
+}
+
+export interface RagReindexResult {
+  ok: boolean;
+  total: number;
+  succeeded: number;
+  failed: Array<{ documentId: string; title: string; message: string }>;
+}
+
+export interface RagSearchPreviewResult {
+  mode: RagRetrievalMode;
+  hits: RagCitation[];
+  warning?: string;
+}
+
 export interface MessageMetadata {
   tags?: string[];
+  citations?: RagCitation[];
   latencyMs?: number;
   aborted?: boolean;
 }
@@ -545,6 +643,51 @@ export interface DesktopAPI {
       characterId?: string
     ) => Promise<ConnectionTestResult>;
     testSTT: (settingsOverride?: AppSettings) => Promise<ConnectionTestResult>;
+    testEmbedding: (settingsOverride?: AppSettings) => Promise<ConnectionTestResult>;
+  };
+  rag: {
+    listDocuments: (filter?: {
+      characterId?: string;
+      sessionId?: string;
+      includeDisabled?: boolean;
+    }) => Promise<RagDocument[]>;
+    pickAndAddDocuments: (options: {
+      scope: RagScope;
+      characterId?: string | null;
+      sessionId?: string | null;
+    }) => Promise<RagAddFilesResult>;
+    addDocumentsFromPaths: (options: {
+      filePaths: string[];
+      scope: RagScope;
+      characterId?: string | null;
+      sessionId?: string | null;
+    }) => Promise<RagAddFilesResult>;
+    addDocumentsFromBuffers: (options: {
+      files: Array<{ fileName: string; base64: string }>;
+      scope: RagScope;
+      characterId?: string | null;
+      sessionId?: string | null;
+    }) => Promise<RagAddFilesResult>;
+    getPathForDroppedFile: (file: File) => string;
+    updateDocument: (
+      documentId: string,
+      patch: {
+        title?: string;
+        enabled?: boolean;
+        scope?: RagScope;
+        characterId?: string | null;
+        sessionId?: string | null;
+      }
+    ) => Promise<RagDocument | null>;
+    deleteDocument: (documentId: string) => Promise<boolean>;
+    getDocumentChunks: (documentId: string, limit?: number) => Promise<RagChunkPreview[]>;
+    reindexDocument: (documentId: string) => Promise<RagDocument | null>;
+    reindexAll: () => Promise<RagReindexResult>;
+    testSearch: (params: {
+      query: string;
+      characterId: string;
+      sessionId?: string | null;
+    }) => Promise<RagSearchPreviewResult>;
   };
   window: {
     getMode: () => Promise<WindowMode>;

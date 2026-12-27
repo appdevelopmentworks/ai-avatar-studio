@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron';
 import type { AppSettings, ConnectionTestResult } from '../../shared/types';
 import { LLMProviderError } from '../services/llm/interface';
+import { createEmbeddingProviderById, EmbeddingProviderError } from '../services/rag/embeddings';
 import { STTProviderError } from '../services/stt/interface';
 import { TTSProviderError, wrapPcm16ToWav } from '../services/tts/interface';
 import { createLLMProviderById } from './chat';
@@ -245,6 +246,68 @@ export function registerConnectionTestIpc(ctx: MainAppContext): void {
           latencyMs,
           endpointUrl: sttErr.endpointUrl,
           message: sttErr.message,
+        };
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'connection:test-embedding',
+    async (_event, settingsOverride?: AppSettings): Promise<ConnectionTestResult> => {
+      const settings = settingsOverride ?? ctx.settingsService.getSettings();
+      const providerId = settings.rag.embeddingProvider;
+
+      if (providerId === 'keyword_only') {
+        return {
+          ok: true,
+          provider: 'keyword_only',
+          latencyMs: 0,
+          message: 'キーワード検索のみモード（SQLite FTS5 trigram）でローカル動作します。',
+        };
+      }
+
+      const startedAt = Date.now();
+      const controller = new AbortController();
+      try {
+        const provider = createEmbeddingProviderById(ctx, settings, providerId);
+        if (!provider) {
+          return {
+            ok: false,
+            provider: providerId,
+            latencyMs: Date.now() - startedAt,
+            message: 'Embedding プロバイダーの初期化に失敗しました。',
+          };
+        }
+
+        const vectors = await provider.embedTexts(['社内規則と学習ドキュメントの検索テスト'], {
+          taskType: 'RETRIEVAL_QUERY',
+          timeoutMs: 20000,
+          signal: controller.signal,
+        });
+        const dim = vectors[0]?.length ?? 0;
+        return {
+          ok: dim > 0,
+          provider: providerId,
+          latencyMs: Date.now() - startedAt,
+          message: `${providerId} (${provider.model}) の Embedding 生成に成功しました（${dim}次元）`,
+          details: `ベクトル次元数: ${dim} / ローカル SQLite への保存に対応`,
+        };
+      } catch (error) {
+        const latencyMs = Date.now() - startedAt;
+        const embedErr =
+          error instanceof EmbeddingProviderError
+            ? error
+            : new EmbeddingProviderError(
+                'UNKNOWN',
+                providerId,
+                error instanceof Error ? error.message : String(error)
+              );
+        return {
+          ok: false,
+          provider: providerId,
+          latencyMs,
+          endpointUrl: embedErr.endpointUrl,
+          message: embedErr.message,
         };
       }
     }

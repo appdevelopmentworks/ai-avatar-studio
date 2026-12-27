@@ -4,6 +4,7 @@ import { registerConnectionTestIpc } from './connectionTest';
 import type { MainAppContext } from './context';
 import { registerLipSyncIpc } from './lipsync';
 import { registerMemoryIpc } from './memory';
+import { registerRagIpc } from './rag';
 import { registerRuntimesIpc } from './runtimes';
 import { registerSessionsIpc } from './sessions';
 import { registerSettingsIpc } from './settings';
@@ -20,5 +21,6 @@ export function registerAllIpcHandlers(ctx: MainAppContext): void {
   registerConnectionTestIpc(ctx);
   registerRuntimesIpc(ctx);
   registerMemoryIpc(ctx);
+  registerRagIpc(ctx);
   registerLipSyncIpc(ctx);
 }
